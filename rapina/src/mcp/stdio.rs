@@ -26,8 +26,8 @@ use std::sync::Arc;
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
+use crate::mcp::protocol::{JsonRpcRequest, JsonRpcResponse, PARSE_ERROR};
 use crate::mcp::{McpRegistry, dispatch};
-use crate::mcp::protocol::{PARSE_ERROR, JsonRpcRequest, JsonRpcResponse};
 use crate::state::AppState;
 
 /// Run an MCP stdio server loop.
@@ -53,14 +53,15 @@ pub async fn serve(registry: &McpRegistry, state: Arc<AppState>) -> std::io::Res
             continue;
         }
 
-        let response: Option<JsonRpcResponse> = match serde_json::from_str::<JsonRpcRequest>(trimmed) {
-            Ok(req) => dispatch(req, registry, &state).await,
-            Err(e) => Some(JsonRpcResponse::err(
-                None,
-                PARSE_ERROR,
-                format!("invalid JSON: {e}"),
-            )),
-        };
+        let response: Option<JsonRpcResponse> =
+            match serde_json::from_str::<JsonRpcRequest>(trimmed) {
+                Ok(req) => dispatch(req, registry, &state).await,
+                Err(e) => Some(JsonRpcResponse::err(
+                    None,
+                    PARSE_ERROR,
+                    format!("invalid JSON: {e}"),
+                )),
+            };
 
         if let Some(resp) = response {
             let mut out = serde_json::to_vec(&resp).unwrap_or_default();

@@ -131,10 +131,10 @@ pub fn generate(count: u32, entity: Option<String>) -> Result<(), String> {
     let mut rng = fastrand::Rng::new();
 
     for (entity_name, fields) in &entities {
-        if let Some(ref filter) = entity {
-            if entity_name.to_lowercase() != filter.to_lowercase() {
-                continue;
-            }
+        if let Some(ref filter) = entity
+            && entity_name.to_lowercase() != filter.to_lowercase()
+        {
+            continue;
         }
 
         let records: Vec<serde_json::Value> = (0..count)
@@ -400,15 +400,16 @@ fn discover_seed_files(
     {
         let entry = entry.map_err(|e| format!("Failed to read directory entry: {}", e))?;
         let path = entry.path();
-        if path.is_file() && path.extension().and_then(|s| s.to_str()) == Some("json") {
-            if let Some(file_stem) = path.file_stem().and_then(|s| s.to_str()) {
-                if let Some(entity_name) = entity {
-                    if file_stem == entity_name {
-                        seed_files.push((file_stem.to_string(), path));
-                    }
-                } else {
+        if path.is_file()
+            && path.extension().and_then(|s| s.to_str()) == Some("json")
+            && let Some(file_stem) = path.file_stem().and_then(|s| s.to_str())
+        {
+            if let Some(entity_name) = entity {
+                if file_stem == entity_name {
                     seed_files.push((file_stem.to_string(), path));
                 }
+            } else {
+                seed_files.push((file_stem.to_string(), path));
             }
         }
     }
@@ -534,7 +535,7 @@ fn generate_fake_value(
         "i32" => serde_json::json!((n % 1000) as i32),
         "i64" => serde_json::json!((n % 100000) as i64),
         "f32" | "f64" => serde_json::json!((n % 10000) as f64 / 100.0),
-        "bool" => serde_json::json!(n % 2 == 0),
+        "bool" => serde_json::json!(n.is_multiple_of(2)),
         "Uuid" => serde_json::json!(uuid::Uuid::new_v4().to_string()),
         "DateTime" => serde_json::json!(format!(
             "2025-01-{:02}T{:02}:{:02}:00Z",
@@ -725,10 +726,7 @@ mod tests {
     fn json_to_sea_value_converts_string() {
         let v = serde_json::json!("hello");
         let result = json_to_sea_value(&v);
-        assert_eq!(
-            result,
-            sea_orm::Value::String(Some(Box::new("hello".to_string())))
-        );
+        assert_eq!(result, sea_orm::Value::String(Some("hello".to_string())));
     }
 
     #[test]
@@ -763,10 +761,7 @@ mod tests {
     fn json_to_sea_value_converts_array_to_string() {
         let v = serde_json::json!([1, 2, 3]);
         let result = json_to_sea_value(&v);
-        assert_eq!(
-            result,
-            sea_orm::Value::String(Some(Box::new("[1,2,3]".to_string())))
-        );
+        assert_eq!(result, sea_orm::Value::String(Some("[1,2,3]".to_string())));
     }
 
     // -- pluralize --
@@ -930,7 +925,7 @@ mod integration_tests {
 
     async fn setup_sqlite() -> DatabaseConnection {
         let conn = Database::connect("sqlite::memory:").await.unwrap();
-        conn.execute(&Statement::from_string(
+        conn.execute_raw(Statement::from_string(
             DatabaseBackend::Sqlite,
             "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)".to_string(),
         ))

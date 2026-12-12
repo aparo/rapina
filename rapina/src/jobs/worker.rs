@@ -42,9 +42,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::FutureExt as _;
-use sea_orm::{ConnectionTrait, DatabaseConnection};
+use sea_orm::DatabaseConnection;
 use tracing::Instrument;
 
+use crate::error::panic_payload_message;
 use crate::jobs::backend::{Mysql, Postgres, Sqlite};
 use crate::jobs::retry::{apply_failure, apply_success};
 use crate::jobs::{JobDescriptor, JobRow, RetryPolicy};
@@ -570,7 +571,7 @@ impl Worker {
             Err(p) => (
                 Err(crate::error::Error::internal(format!(
                     "job handler panicked: {}",
-                    panic_message(&*p)
+                    panic_payload_message(&*p)
                 ))),
                 true,
             ),
@@ -624,18 +625,6 @@ fn build_policy(retry_policy: &str, max_retries: i32, delay_secs: f64) -> RetryP
     }
 }
 
-/// Extracts a readable message from a panic payload, mirroring what the
-/// default hook prints: `&str`/`String` verbatim, anything else a fallback.
-fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
-    if let Some(s) = payload.downcast_ref::<&str>() {
-        (*s).to_string()
-    } else if let Some(s) = payload.downcast_ref::<String>() {
-        s.clone()
-    } else {
-        "non-string panic payload".to_string()
-    }
-}
-
 /// Claims up to `config.batch_size` jobs from the subscribed queues in a
 /// single atomic statement and returns their rows.
 ///
@@ -668,6 +657,9 @@ async fn reap_expired(db: &DatabaseConnection, queue: &str) -> Result<(u64, u64)
         sea_orm::DbBackend::Postgres => Postgres::reap_expired(db, queue).await,
         sea_orm::DbBackend::MySql => Mysql::reap_expired(db, queue).await,
         sea_orm::DbBackend::Sqlite => Sqlite::reap_expired(db, queue).await,
+        other => Err(sea_orm::DbErr::Custom(format!(
+            "unsupported database backend for jobs: {other:?}"
+        ))),
     }
 }
 
@@ -941,7 +933,7 @@ mod sqlite_tests {
             None,
             id,
         );
-        db.execute(stmt).await.unwrap();
+        db.execute_raw(stmt).await.unwrap();
         id
     }
 
@@ -953,9 +945,13 @@ mod sqlite_tests {
                 RapinaJobs::table_name(),
                 RapinaJobs::id()
             ),
-            [sea_orm::Value::String(Some(Box::new(id.to_string())))],
+            [sea_orm::Value::String(Some(id.to_string()))],
         );
-        let row = db.query_one(stmt).await.unwrap().expect("job row missing");
+        let row = db
+            .query_one_raw(stmt)
+            .await
+            .unwrap()
+            .expect("job row missing");
         JobRow::from_query_result(&row, "").unwrap()
     }
 

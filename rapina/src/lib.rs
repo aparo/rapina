@@ -106,6 +106,8 @@ pub mod introspection;
 pub mod jobs;
 #[cfg(feature = "jwks")]
 pub mod jwt;
+#[cfg(feature = "mcp")]
+pub mod mcp;
 #[cfg(feature = "metrics")]
 pub mod metrics;
 pub mod middleware;
@@ -115,8 +117,6 @@ pub mod observability;
 pub mod openapi;
 #[cfg(feature = "database")]
 pub mod pagination;
-#[cfg(feature = "mcp")]
-pub mod mcp;
 #[cfg(feature = "websocket")]
 pub mod relay;
 pub mod response;
@@ -187,9 +187,9 @@ pub mod prelude {
     pub use rapina_macros::metric;
 
     #[cfg(feature = "mcp")]
-    pub use rapina_macros::mcp_tool;
-    #[cfg(feature = "mcp")]
     pub use crate::mcp::{McpToolDescriptor, ToolConfirmation, ToolRisk};
+    #[cfg(feature = "mcp")]
+    pub use rapina_macros::mcp_tool;
 }
 
 // Re-export proc macros at crate root so they work as rapina::schema!, rapina::get!, etc.

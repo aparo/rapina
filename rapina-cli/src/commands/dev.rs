@@ -2,7 +2,9 @@
 use crate::colors;
 use crate::commands::verify_rapina_project;
 use colored::Colorize;
-use notify_debouncer_mini::{DebounceEventResult, new_debouncer, notify::RecursiveMode};
+use notify_debouncer_mini::{
+    DebounceEventResult, DebouncedEventBatch, new_debouncer, notify::RecursiveMode,
+};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,13 +62,20 @@ pub fn execute(config: DevConfig) -> Result<(), String> {
         let mut debouncer = new_debouncer(
             Duration::from_millis(300),
             move |res: DebounceEventResult| {
-                if let Ok(events) = res {
-                    for event in events {
-                        if event.path.extension().is_some_and(|ext| ext == "rs") {
+                match res {
+                    Ok(DebouncedEventBatch::Events(events)) => {
+                        if events
+                            .iter()
+                            .any(|event| event.path.extension().is_some_and(|ext| ext == "rs"))
+                        {
                             let _ = tx.send(());
-                            break;
                         }
                     }
+                    // Backend missed events: assume anything may have changed.
+                    Ok(DebouncedEventBatch::Rescan) => {
+                        let _ = tx.send(());
+                    }
+                    _ => {}
                 }
             },
         )

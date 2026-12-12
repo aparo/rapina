@@ -135,7 +135,9 @@ pub async fn swagger_ui_handler(
         None => Response::builder()
             .status(StatusCode::NOT_FOUND)
             .header(CONTENT_TYPE, "text/plain")
-            .body(full(bytes::Bytes::from_static(b"Swagger UI not configured")))
+            .body(full(bytes::Bytes::from_static(
+                b"Swagger UI not configured",
+            )))
             .unwrap(),
     }
 }

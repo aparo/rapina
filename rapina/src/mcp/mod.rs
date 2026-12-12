@@ -60,8 +60,8 @@ use crate::response::{APPLICATION_JSON, BoxBody, full};
 use crate::state::AppState;
 
 use protocol::{
-    INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, PARSE_ERROR, PROTOCOL_VERSION,
-    JsonRpcRequest, JsonRpcResponse,
+    INTERNAL_ERROR, INVALID_PARAMS, JsonRpcRequest, JsonRpcResponse, METHOD_NOT_FOUND, PARSE_ERROR,
+    PROTOCOL_VERSION,
 };
 
 /// Boxed future type for MCP tool handle functions.
@@ -239,11 +239,7 @@ pub(crate) async fn dispatch(
                 .unwrap_or(serde_json::json!({}));
 
             match registry.find_tool(&name) {
-                None => JsonRpcResponse::err(
-                    id,
-                    INVALID_PARAMS,
-                    format!("unknown tool: {name}"),
-                ),
+                None => JsonRpcResponse::err(id, INVALID_PARAMS, format!("unknown tool: {name}")),
                 Some(tool) => {
                     let result = (tool.handle)(arguments, state.clone()).await;
                     let content = serde_json::json!([{
@@ -265,7 +261,11 @@ pub(crate) async fn dispatch(
             if is_notification {
                 return None;
             }
-            JsonRpcResponse::err(id, METHOD_NOT_FOUND, format!("method not found: {}", req.method))
+            JsonRpcResponse::err(
+                id,
+                METHOD_NOT_FOUND,
+                format!("method not found: {}", req.method),
+            )
         }
     };
 
@@ -404,8 +404,9 @@ mod tests {
     async fn test_tools_call_unknown_tool() {
         let registry = make_registry(vec![]);
         let state = make_state();
-        let req =
-            parse_req(r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"no_such_tool","arguments":{}}}"#);
+        let req = parse_req(
+            r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"no_such_tool","arguments":{}}}"#,
+        );
         let resp = dispatch(req, &registry, &state).await.unwrap();
         assert!(resp.error.is_some());
         assert_eq!(resp.error.unwrap().code, INVALID_PARAMS);
@@ -415,8 +416,9 @@ mod tests {
     async fn test_tools_call_missing_name() {
         let registry = make_registry(vec![]);
         let state = make_state();
-        let req =
-            parse_req(r#"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"arguments":{}}}"#);
+        let req = parse_req(
+            r#"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"arguments":{}}}"#,
+        );
         let resp = dispatch(req, &registry, &state).await.unwrap();
         assert!(resp.error.is_some());
         assert_eq!(resp.error.unwrap().code, INVALID_PARAMS);
@@ -476,8 +478,9 @@ mod tests {
         };
         let registry = make_registry(vec![entry]);
         let state = make_state();
-        let req =
-            parse_req(r#"{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"the_answer","arguments":{}}}"#);
+        let req = parse_req(
+            r#"{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"the_answer","arguments":{}}}"#,
+        );
         let resp = dispatch(req, &registry, &state).await.unwrap();
         assert!(resp.error.is_none());
         let result = resp.result.unwrap();

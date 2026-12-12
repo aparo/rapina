@@ -271,7 +271,7 @@ Add the feature to your dependency:
 
 ```toml
 [dependencies]
-rapina = { version = "0.13", features = ["swagger-ui"] }
+rapina = { version = "0.14", features = ["swagger-ui"] }
 ```
 
 Then call `.swagger_ui()` on the app builder. It must be combined with `.openapi()`:

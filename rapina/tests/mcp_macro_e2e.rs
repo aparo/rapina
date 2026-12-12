@@ -21,13 +21,11 @@ struct AddResult {
     sum: i64,
 }
 
-#[rapina::mcp_tool(
-    description = "Add two integers",
-    risk = "read",
-    idempotent = true
-)]
+#[rapina::mcp_tool(description = "Add two integers", risk = "read", idempotent = true)]
 async fn add_numbers(args: AddArgs) -> AddResult {
-    AddResult { sum: args.a + args.b }
+    AddResult {
+        sum: args.a + args.b,
+    }
 }
 
 #[rapina::mcp_tool(name = "danger", description = "A write tool", risk = "write")]
@@ -61,7 +59,10 @@ async fn macro_registers_and_invokes() {
 
     // Invalid args produce a structured error instead of panicking.
     let err = (tool.handle)(serde_json::json!({ "a": "nope" }), state.clone()).await;
-    assert!(err.get("error").is_some(), "expected error object, got {err}");
+    assert!(
+        err.get("error").is_some(),
+        "expected error object, got {err}"
+    );
 
     // Custom name + write risk attributes are honoured.
     let danger = registry.find_tool("danger").expect("custom-named tool");

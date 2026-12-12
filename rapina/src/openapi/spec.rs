@@ -57,11 +57,7 @@ impl OpenApiSpec {
     }
 
     /// Add a named security scheme to `components.securitySchemes`.
-    pub fn with_security_scheme(
-        mut self,
-        name: impl Into<String>,
-        scheme: SecurityScheme,
-    ) -> Self {
+    pub fn with_security_scheme(mut self, name: impl Into<String>, scheme: SecurityScheme) -> Self {
         let components = self.components.get_or_insert_with(Components::default);
         components.security_schemes.insert(name.into(), scheme);
         self
@@ -81,7 +77,11 @@ pub struct Contact {
 
 impl Contact {
     pub fn new() -> Self {
-        Self { name: None, url: None, email: None }
+        Self {
+            name: None,
+            url: None,
+            email: None,
+        }
     }
 
     pub fn name(mut self, name: impl Into<String>) -> Self {
@@ -118,7 +118,11 @@ pub struct License {
 
 impl License {
     pub fn new(name: impl Into<String>) -> Self {
-        Self { name: name.into(), url: None, identifier: None }
+        Self {
+            name: name.into(),
+            url: None,
+            identifier: None,
+        }
     }
 
     pub fn url(mut self, url: impl Into<String>) -> Self {
@@ -430,7 +434,10 @@ pub fn build_openapi_spec(
     let mut schemas = BTreeMap::new();
     schemas.insert("ErrorResponse".to_string(), error_response_schema());
 
-    spec.components = Some(Components { schemas, security_schemes: BTreeMap::new() });
+    spec.components = Some(Components {
+        schemas,
+        security_schemes: BTreeMap::new(),
+    });
 
     let mut seen_operation_ids: std::collections::HashSet<&str> = std::collections::HashSet::new();
 
@@ -440,10 +447,7 @@ pub fn build_openapi_spec(
         }
 
         // Prefer explicit `id` override, fall back to handler_name for uniqueness check
-        let effective_op_id = route
-            .operation_id
-            .as_deref()
-            .unwrap_or(&route.handler_name);
+        let effective_op_id = route.operation_id.as_deref().unwrap_or(&route.handler_name);
 
         if !seen_operation_ids.insert(effective_op_id) {
             panic!(
@@ -1188,9 +1192,11 @@ mod tests {
         );
         route2.operation_id = Some("shared.id".to_string());
 
-        let result = std::panic::catch_unwind(|| {
-            build_openapi_spec("Test API", "1.0.0", &[route1, route2])
-        });
-        assert!(result.is_err(), "duplicate explicit operationId should panic");
+        let result =
+            std::panic::catch_unwind(|| build_openapi_spec("Test API", "1.0.0", &[route1, route2]));
+        assert!(
+            result.is_err(),
+            "duplicate explicit operationId should panic"
+        );
     }
 }
